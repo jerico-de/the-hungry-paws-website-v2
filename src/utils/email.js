@@ -1,57 +1,33 @@
 // @ts-nocheck
-
 const FROM_EMAIL = process.env.EMAIL_USER;
-const FROM_NAME = "The Hungry Paws";
+const FROM_NAME  = "The Hungry Paws";
 
 async function safeSend({ to, subject, html }) {
   try {
-    if (!process.env.RESEND_API_KEY) {
-      throw new Error("RESEND_API_KEY is not configured");
-    }
-
-    if (!FROM_EMAIL) {
-      throw new Error("EMAIL_USER is not configured");
-    }
-
-    const res = await fetch("https://api.resend.com/emails", {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
+        "api-key": process.env.BREVO_API_KEY,
       },
       body: JSON.stringify({
-        from: `${FROM_NAME} <${FROM_EMAIL}>`,
-        to: [to],
+        sender:   { name: FROM_NAME, email: FROM_EMAIL },
+        to:       [{ email: to }],
         subject,
-        html,
+        htmlContent: html,
       }),
     });
 
-    const data = await res.json();
-
     if (!res.ok) {
-      throw new Error(JSON.stringify(data));
+      const err = await res.json();
+      throw new Error(JSON.stringify(err));
     }
 
-    console.log(
-      `✅ Email sent → ${to} | ${subject} | ID: ${data.id}`
-    );
-
-    return {
-      success: true,
-      id: data.id,
-    };
-
+    console.log(`✅ Email sent → ${to} | ${subject}`);
+    return { success: true };
   } catch (err) {
-    console.error(
-      `❌ Email failed → ${to} | ${subject}`,
-      err.message
-    );
-
-    return {
-      success: false,
-      error: err.message,
-    };
+    console.error(`❌ Email failed → ${to} | ${subject}`, err.message);
+    return { success: false, error: err.message };
   }
 }
 
